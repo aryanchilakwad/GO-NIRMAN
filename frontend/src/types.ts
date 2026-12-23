@@ -38,10 +38,13 @@ export interface CartItem {
   quantity: number
 }
 
+export type BackendRole = 'CUSTOMER' | 'VENDOR' | 'OPERATIONS_MANAGER' | 'SUPER_ADMIN'
+export type UiRole = 'customer' | 'vendor' | 'admin' | 'operations'
+
 export interface User {
   name: string
   email: string
-  role: 'customer' | 'vendor' | 'admin' | 'operations'
+  role: UiRole | BackendRole
 }
 
 export interface AuthResponse {

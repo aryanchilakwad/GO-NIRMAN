@@ -120,10 +120,17 @@ class CatalogController {
 
     @PostMapping("/vendor/products")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole('VENDOR')")
+    @PreAuthorize("hasAnyRole('VENDOR','SUPER_ADMIN')")
     Product createProduct(Authentication auth, @Valid @RequestBody ProductRequest request) {
-        Vendor v = vendors.findByOwnerId(CurrentUser.id(auth))
-            .orElseThrow(() -> ApiException.notFound("Vendor"));
+        Vendor v;
+        if (CurrentUser.has(auth, "SUPER_ADMIN")) {
+            v = vendors.findByOwnerId(CurrentUser.id(auth))
+                .or(() -> vendors.findFirstByActiveTrueOrderByIdAsc())
+                .orElseThrow(() -> ApiException.notFound("Vendor"));
+        } else {
+            v = vendors.findByOwnerId(CurrentUser.id(auth))
+                .orElseThrow(() -> ApiException.notFound("Vendor"));
+        }
         if (!v.active) {
             throw ApiException.forbidden();
         }
@@ -135,12 +142,13 @@ class CatalogController {
     }
 
     @PutMapping("/vendor/products/{id}")
-    @PreAuthorize("hasRole('VENDOR')")
+    @PreAuthorize("hasAnyRole('VENDOR','SUPER_ADMIN')")
     @Transactional
     Product updateProduct(Authentication auth, @PathVariable Long id, @Valid @RequestBody ProductRequest request) {
         Product p = products.lockById(id)
             .orElseThrow(() -> ApiException.notFound("Product"));
-        if (!p.vendor.owner.id.equals(CurrentUser.id(auth))) {
+        boolean isSuperAdmin = CurrentUser.has(auth, "SUPER_ADMIN");
+        if (!isSuperAdmin && !p.vendor.owner.id.equals(CurrentUser.id(auth))) {
             throw ApiException.forbidden();
         }
         apply(p, request);
@@ -166,8 +174,8 @@ class CatalogController {
         double a =
             Math.pow(Math.sin(dlat / 2), 2)
             + Math.cos(Math.toRadians(lat1))
-                * Math.cos(Math.toRadians(lat2))
-                * Math.pow(Math.sin(dlon / 2), 2);
+            * Math.cos(Math.toRadians(lat2))
+            * Math.pow(Math.sin(dlon / 2), 2);
 
         return 6371.0 * 2 * Math.atan2(
             Math.sqrt(a),
